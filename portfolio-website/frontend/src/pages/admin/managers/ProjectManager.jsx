@@ -1,16 +1,22 @@
 import { useState, useEffect } from 'react';
 import { getProjects, adminCreateProject, adminUpdateProject, adminDeleteProject } from '../../../services/api';
-import { FaEdit, FaTrash } from 'react-icons/fa';
-import Toast from '../../../components/Toast';
-import ImagePreview from '../../../components/ImagePreview';
-import LoadingSpinner from '../../../components/LoadingSpinner';
+import { Edit, Trash, Plus, Loader2, Star, Github, Globe } from 'lucide-react';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Textarea } from '../../../components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import { Badge } from '../../../components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
+import { Checkbox } from '../../../components/ui/checkbox';
+import { Label } from '../../../components/ui/label';
 
 const ProjectManager = ({ onUpdate }) => {
   const [projects, setProjects] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
+  const [message, setMessage] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -27,10 +33,6 @@ const ProjectManager = ({ onUpdate }) => {
     loadProjects();
   }, []);
 
-  const showToast = (message, type = 'info') => {
-    setToast({ show: true, message, type });
-  };
-
   const loadProjects = async () => {
     setLoading(true);
     try {
@@ -38,7 +40,7 @@ const ProjectManager = ({ onUpdate }) => {
       setProjects(response.data);
     } catch (error) {
       console.error('Error loading projects:', error);
-      showToast('Failed to load projects', 'error');
+      setMessage({ type: 'error', text: 'Failed to load projects' });
     } finally {
       setLoading(false);
     }
@@ -50,16 +52,16 @@ const ProjectManager = ({ onUpdate }) => {
     try {
       if (editingItem) {
         await adminUpdateProject(editingItem.id, formData);
-        showToast('Project updated successfully!', 'success');
+        setMessage({ type: 'success', text: 'Project updated successfully!' });
       } else {
         await adminCreateProject(formData);
-        showToast('Project created successfully!', 'success');
+        setMessage({ type: 'success', text: 'Project created successfully!' });
       }
       closeModal();
       loadProjects();
       if (onUpdate) onUpdate();
     } catch (error) {
-      showToast('Failed to save project', 'error');
+      setMessage({ type: 'error', text: 'Failed to save project' });
     } finally {
       setLoading(false);
     }
@@ -67,7 +69,6 @@ const ProjectManager = ({ onUpdate }) => {
 
   const handleEdit = (item) => {
     setEditingItem(item);
-    // Ensure all fields have proper values to prevent controlled/uncontrolled input issues
     setFormData({
       title: item.title || '',
       description: item.description || '',
@@ -87,11 +88,11 @@ const ProjectManager = ({ onUpdate }) => {
       setLoading(true);
       try {
         await adminDeleteProject(id);
-        showToast('Project deleted successfully!', 'success');
+        setMessage({ type: 'success', text: 'Project deleted successfully!' });
         loadProjects();
         if (onUpdate) onUpdate();
       } catch (error) {
-        showToast('Failed to delete project', 'error');
+        setMessage({ type: 'error', text: 'Failed to delete project' });
       } finally {
         setLoading(false);
       }
@@ -114,156 +115,168 @@ const ProjectManager = ({ onUpdate }) => {
     });
   };
 
-  return (
-    <div className="manager-container">
-      <Toast
-        message={toast.message}
-        type={toast.type}
-        isVisible={toast.show}
-        onClose={() => setToast({ ...toast, show: false })}
-      />
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
-      <div className="manager-header">
-        <h2>Projects</h2>
-        <button className="btn-primary" onClick={() => setShowModal(true)} disabled={loading}>
-          Add New Project
-        </button>
+  const handleCheckboxChange = (checked) => {
+    setFormData({ ...formData, featured: checked });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-bold tracking-tight">Projects</h2>
+        <Button onClick={() => setShowModal(true)}>
+          <Plus className="mr-2 h-4 w-4" /> Add New Project
+        </Button>
       </div>
 
-      {loading && projects.length === 0 ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-          <LoadingSpinner size="lg" />
-        </div>
-      ) : (
-        <div className="item-list">
-          {projects.map((item) => (
-            <div key={item.id} className="item-card">
-              <div>
-                <h3>{item.title} {item.featured && <span style={{color: 'var(--color-warning)'}}>★</span>}</h3>
-                <p>{item.short_description}</p>
-              </div>
-              <div className="item-actions">
-                <button className="btn-secondary" onClick={() => handleEdit(item)} disabled={loading}>
-                  <FaEdit />
-                </button>
-                <button className="btn-danger" onClick={() => handleDelete(item.id)} disabled={loading}>
-                  <FaTrash />
-                </button>
-              </div>
-            </div>
-          ))}
+      {message && (
+        <div className={`p-4 rounded-md ${message.type === 'success' ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+          {message.text}
         </div>
       )}
 
-      {showModal && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{editingItem ? 'Edit Project' : 'Add New Project'}</h3>
-              <button className="close-btn" onClick={closeModal}>&times;</button>
+      <Card>
+        <CardHeader>
+          <CardTitle>All Projects</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading && projects.length === 0 ? (
+            <div className="flex justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Title *</label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  required
-                />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Image</TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead className="hidden md:table-cell">Technologies</TableHead>
+                  <TableHead>Links</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {projects.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      {item.image && <img src={item.image} alt={item.title} className="h-10 w-16 object-cover rounded-sm" />}
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        {item.title}
+                        {item.featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <div className="flex flex-wrap gap-1">
+                        {item.technologies.split(',').slice(0, 3).map((tech, i) => (
+                          <Badge key={i} variant="secondary" className="text-xs">{tech.trim()}</Badge>
+                        ))}
+                        {item.technologies.split(',').length > 3 && (
+                          <Badge variant="outline" className="text-xs">+{item.technologies.split(',').length - 3}</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        {item.github_url && <a href={item.github_url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground"><Github className="h-4 w-4" /></a>}
+                        {item.live_url && <a href={item.live_url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground"><Globe className="h-4 w-4" /></a>}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right space-x-2">
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(item)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(item.id)} className="text-destructive">
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showModal} onOpenChange={setShowModal}>
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? 'Edit Project' : 'Add New Project'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Title *</Label>
+                  <Input name="title" value={formData.title} onChange={handleChange} required />
+                </div>
+                <div className="space-y-2">
+                  <Label>Short Description</Label>
+                  <Input name="short_description" value={formData.short_description} onChange={handleChange} />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Short Description</label>
-                <input
-                  type="text"
-                  value={formData.short_description || ''}
-                  onChange={(e) => setFormData({ ...formData, short_description: e.target.value })}
-                />
+
+              <div className="space-y-2">
+                <Label>Description *</Label>
+                <Textarea name="description" value={formData.description} onChange={handleChange} required rows={4} />
               </div>
-              <div className="form-group">
-                <label>Description *</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  required
-                  rows="4"
-                />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Image URL</Label>
+                  <Input name="image" value={formData.image} onChange={handleChange} placeholder="https://..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>Technologies (comma separated)</Label>
+                  <Input name="technologies" value={formData.technologies} onChange={handleChange} placeholder="React, Node, etc." />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Image URL</label>
-                <input
-                  type="url"
-                  value={formData.image || ''}
-                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  placeholder="https://example.com/image.jpg or LinkedIn image URL"
-                />
-                {formData.image && (
-                  <div style={{ marginTop: '12px' }}>
-                    <ImagePreview url={formData.image} alt="Project preview" />
-                  </div>
-                )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>GitHub URL</Label>
+                  <Input name="github_url" value={formData.github_url} onChange={handleChange} placeholder="https://github.com/..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>Live URL</Label>
+                  <Input name="live_url" value={formData.live_url} onChange={handleChange} placeholder="https://..." />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Technologies (comma-separated)</label>
-                <input
-                  type="text"
-                  value={formData.technologies || ''}
-                  onChange={(e) => setFormData({ ...formData, technologies: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label>GitHub URL</label>
-                <input
-                  type="url"
-                  value={formData.github_url || ''}
-                  onChange={(e) => setFormData({ ...formData, github_url: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label>Live URL</label>
-                <input
-                  type="url"
-                  value={formData.live_url || ''}
-                  onChange={(e) => setFormData({ ...formData, live_url: e.target.value })}
-                />
-              </div>
-              <div className="form-group">
-                <label>
-                  <input
-                    type="checkbox"
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-2">
+                  <Label>Order Index</Label>
+                  <Input type="number" name="order_index" value={formData.order_index} onChange={(e) => setFormData({ ...formData, order_index: parseInt(e.target.value) })} />
+                </div>
+                <div className="flex items-center space-x-2 pb-2">
+                  <Checkbox
+                    id="featured"
                     checked={formData.featured}
-                    onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
+                    onCheckedChange={handleCheckboxChange}
                   />
-                  {' '}Featured Project
-                </label>
+                  <label
+                    htmlFor="featured"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Featured Project
+                  </label>
+                </div>
               </div>
-              <div className="form-group">
-                <label>Order Index</label>
-                <input
-                  type="number"
-                  value={formData.order_index}
-                  onChange={(e) => setFormData({ ...formData, order_index: parseInt(e.target.value) })}
-                />
-              </div>
-              <div className="form-actions">
-                <button type="button" className="btn-secondary" onClick={closeModal} disabled={loading}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <LoadingSpinner size="sm" color="white" />
-                      <span style={{ marginLeft: '8px' }}>Saving...</span>
-                    </>
-                  ) : (
-                    editingItem ? 'Update' : 'Create'
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loading ? 'Saving...' : editingItem ? 'Update' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

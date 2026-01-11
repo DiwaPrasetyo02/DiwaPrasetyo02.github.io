@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
 import { getStack, adminCreateStack, adminUpdateStack, adminDeleteStack } from '../../../services/api';
-import { FaEdit, FaTrash } from 'react-icons/fa';
-import Toast from '../../../components/Toast';
-import ImagePreview from '../../../components/ImagePreview';
-import LoadingSpinner from '../../../components/LoadingSpinner';
+import { Edit, Trash, Plus, Loader2 } from 'lucide-react';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Textarea } from '../../../components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '../../../components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import { Badge } from '../../../components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
 
 const StackManager = ({ onUpdate }) => {
   const [stack, setStack] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
+  const [message, setMessage] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -24,10 +28,6 @@ const StackManager = ({ onUpdate }) => {
     loadStack();
   }, []);
 
-  const showToast = (message, type = 'info') => {
-    setToast({ show: true, message, type });
-  };
-
   const loadStack = async () => {
     setLoading(true);
     try {
@@ -35,7 +35,7 @@ const StackManager = ({ onUpdate }) => {
       setStack(response.data);
     } catch (error) {
       console.error('Error loading stack:', error);
-      showToast('Failed to load tech stack', 'error');
+      setMessage({ type: 'error', text: 'Failed to load tech stack' });
     } finally {
       setLoading(false);
     }
@@ -47,16 +47,16 @@ const StackManager = ({ onUpdate }) => {
     try {
       if (editingItem) {
         await adminUpdateStack(editingItem.id, formData);
-        showToast('Stack item updated successfully!', 'success');
+        setMessage({ type: 'success', text: 'Stack item updated successfully!' });
       } else {
         await adminCreateStack(formData);
-        showToast('Stack item created successfully!', 'success');
+        setMessage({ type: 'success', text: 'Stack item created successfully!' });
       }
       closeModal();
       loadStack();
       if (onUpdate) onUpdate();
     } catch (error) {
-      showToast('Failed to save stack item', 'error');
+      setMessage({ type: 'error', text: 'Failed to save stack item' });
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,6 @@ const StackManager = ({ onUpdate }) => {
 
   const handleEdit = (item) => {
     setEditingItem(item);
-    // Ensure all fields have proper values to prevent controlled/uncontrolled input issues
     setFormData({
       name: item.name || '',
       category: item.category || '',
@@ -81,11 +80,11 @@ const StackManager = ({ onUpdate }) => {
       setLoading(true);
       try {
         await adminDeleteStack(id);
-        showToast('Stack item deleted successfully!', 'success');
+        setMessage({ type: 'success', text: 'Stack item deleted successfully!' });
         loadStack();
         if (onUpdate) onUpdate();
       } catch (error) {
-        showToast('Failed to delete stack item', 'error');
+        setMessage({ type: 'error', text: 'Failed to delete stack item' });
       } finally {
         setLoading(false);
       }
@@ -105,133 +104,114 @@ const StackManager = ({ onUpdate }) => {
     });
   };
 
-  return (
-    <div className="manager-container">
-      <Toast
-        message={toast.message}
-        type={toast.type}
-        isVisible={toast.show}
-        onClose={() => setToast({ ...toast, show: false })}
-      />
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
-      <div className="manager-header">
-        <h2>Tech Stack</h2>
-        <button className="btn-primary" onClick={() => setShowModal(true)} disabled={loading}>
-          Add New Stack
-        </button>
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-bold tracking-tight">Tech Stack</h2>
+        <Button onClick={() => setShowModal(true)}>
+          <Plus className="mr-2 h-4 w-4" /> Add New Stack
+        </Button>
       </div>
 
-      {loading && stack.length === 0 ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-          <LoadingSpinner size="lg" />
-        </div>
-      ) : (
-        <div className="item-list">
-          {stack.map((item) => (
-            <div key={item.id} className="item-card">
-              <div>
-                <h3>{item.name}</h3>
-                <p>{item.category}</p>
-                {item.proficiency != null && <p>Proficiency: {item.proficiency}%</p>}
-              </div>
-              <div className="item-actions">
-                <button className="btn-secondary" onClick={() => handleEdit(item)} disabled={loading}>
-                  <FaEdit />
-                </button>
-                <button className="btn-danger" onClick={() => handleDelete(item.id)} disabled={loading}>
-                  <FaTrash />
-                </button>
-              </div>
-            </div>
-          ))}
+      {message && (
+        <div className={`p-4 rounded-md ${message.type === 'success' ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+          {message.text}
         </div>
       )}
 
-      {showModal && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{editingItem ? 'Edit Stack' : 'Add New Stack'}</h3>
-              <button className="close-btn" onClick={closeModal}>&times;</button>
+      <Card>
+        <CardHeader>
+          <CardTitle>All Stack Items</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading && stack.length === 0 ? (
+            <div className="flex justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Name *</label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  required
-                />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Icon</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Proficiency</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stack.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      {item.icon && <img src={item.icon} alt={item.name} className="h-8 w-8 object-contain" />}
+                    </TableCell>
+                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>{item.category}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{item.proficiency}%</Badge>
+                    </TableCell>
+                    <TableCell className="text-right space-x-2">
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(item)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(item.id)} className="text-destructive">
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showModal} onOpenChange={setShowModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? 'Edit Stack Item' : 'Add New Stack Item'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Name</label>
+                <Input name="name" value={formData.name} onChange={handleChange} className="col-span-3" required />
               </div>
-              <div className="form-group">
-                <label>Category</label>
-                <input
-                  type="text"
-                  value={formData.category || ''}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  placeholder="e.g., Frontend, Backend, Database"
-                />
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Category</label>
+                <Input name="category" value={formData.category} onChange={handleChange} className="col-span-3" placeholder="e.g. Frontend" />
               </div>
-              <div className="form-group">
-                <label>Icon URL</label>
-                <input
-                  type="url"
-                  value={formData.icon || ''}
-                  onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
-                  placeholder="https://example.com/icon.png"
-                />
-                {formData.icon && (
-                  <div style={{ marginTop: '12px' }}>
-                    <ImagePreview url={formData.icon} alt="Icon preview" />
-                  </div>
-                )}
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Icon URL</label>
+                <Input name="icon" value={formData.icon} onChange={handleChange} className="col-span-3" />
               </div>
-              <div className="form-group">
-                <label>Proficiency (0-100)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={formData.proficiency || 0}
-                  onChange={(e) => setFormData({ ...formData, proficiency: parseInt(e.target.value) })}
-                />
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Proficiency</label>
+                <Input type="number" name="proficiency" value={formData.proficiency} onChange={(e) => setFormData({ ...formData, proficiency: parseInt(e.target.value) })} className="col-span-3" min="0" max="100" />
               </div>
-              <div className="form-group">
-                <label>Description</label>
-                <textarea
-                  value={formData.description || ''}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  rows="3"
-                />
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Description</label>
+                <Textarea name="description" value={formData.description} onChange={handleChange} className="col-span-3" rows={3} />
               </div>
-              <div className="form-group">
-                <label>Order Index</label>
-                <input
-                  type="number"
-                  value={formData.order_index}
-                  onChange={(e) => setFormData({ ...formData, order_index: parseInt(e.target.value) })}
-                />
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Order</label>
+                <Input type="number" name="order_index" value={formData.order_index} onChange={(e) => setFormData({ ...formData, order_index: parseInt(e.target.value) })} className="col-span-3" />
               </div>
-              <div className="form-actions">
-                <button type="button" className="btn-secondary" onClick={closeModal} disabled={loading}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <LoadingSpinner size="sm" color="white" />
-                      <span style={{ marginLeft: '8px' }}>Saving...</span>
-                    </>
-                  ) : (
-                    editingItem ? 'Update' : 'Create'
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loading ? 'Saving...' : editingItem ? 'Update' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

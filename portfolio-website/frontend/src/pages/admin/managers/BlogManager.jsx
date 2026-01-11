@@ -1,15 +1,21 @@
 import { useState, useEffect } from 'react';
 import { adminGetBlogs, adminCreateBlog, adminUpdateBlog, adminDeleteBlog } from '../../../services/api';
-import { FaEdit, FaTrash, FaEye, FaEyeSlash } from 'react-icons/fa';
-import Toast from '../../../components/Toast';
-import LoadingSpinner from '../../../components/LoadingSpinner';
+import { Edit, Trash, Plus, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Textarea } from '../../../components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../../components/ui/dialog';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '../../../components/ui/card';
+import { Checkbox } from '../../../components/ui/checkbox';
+import { Label } from '../../../components/ui/label';
+import { Badge } from '../../../components/ui/badge';
 
 const BlogManager = ({ onUpdate }) => {
   const [blogs, setBlogs] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
+  const [message, setMessage] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     slug: '',
@@ -25,10 +31,6 @@ const BlogManager = ({ onUpdate }) => {
     loadBlogs();
   }, []);
 
-  const showToast = (message, type = 'info') => {
-    setToast({ show: true, message, type });
-  };
-
   const loadBlogs = async () => {
     setLoading(true);
     try {
@@ -36,7 +38,7 @@ const BlogManager = ({ onUpdate }) => {
       setBlogs(response.data);
     } catch (error) {
       console.error('Error loading blogs:', error);
-      showToast('Failed to load blogs', 'error');
+      setMessage({ type: 'error', text: 'Failed to load blogs' });
     } finally {
       setLoading(false);
     }
@@ -53,11 +55,9 @@ const BlogManager = ({ onUpdate }) => {
     e.preventDefault();
     setLoading(true);
     try {
-      // Auto-generate slug if empty
       const dataToSubmit = {
         ...formData,
         slug: formData.slug || generateSlug(formData.title),
-        // Convert empty strings to null for optional fields
         excerpt: formData.excerpt?.trim() || null,
         featured_image: formData.featured_image?.trim() || null,
         tags: formData.tags?.trim() || null,
@@ -66,18 +66,17 @@ const BlogManager = ({ onUpdate }) => {
 
       if (editingItem) {
         await adminUpdateBlog(editingItem.id, dataToSubmit);
-        showToast('Blog updated successfully!', 'success');
+        setMessage({ type: 'success', text: 'Blog updated successfully!' });
       } else {
         await adminCreateBlog(dataToSubmit);
-        showToast('Blog created successfully!', 'success');
+        setMessage({ type: 'success', text: 'Blog created successfully!' });
       }
       closeModal();
       loadBlogs();
       if (onUpdate) onUpdate();
     } catch (error) {
-      console.error('Blog save error:', error);
-      const message = error.response?.data?.detail || error.message || 'Failed to save blog';
-      showToast(message, 'error');
+      const msg = error.response?.data?.detail || error.message || 'Failed to save blog';
+      setMessage({ type: 'error', text: msg });
     } finally {
       setLoading(false);
     }
@@ -103,11 +102,11 @@ const BlogManager = ({ onUpdate }) => {
       setLoading(true);
       try {
         await adminDeleteBlog(id);
-        showToast('Blog deleted successfully!', 'success');
+        setMessage({ type: 'success', text: 'Blog deleted successfully!' });
         loadBlogs();
         if (onUpdate) onUpdate();
       } catch (error) {
-        showToast('Failed to delete blog', 'error');
+        setMessage({ type: 'error', text: 'Failed to delete blog' });
       } finally {
         setLoading(false);
       }
@@ -129,164 +128,128 @@ const BlogManager = ({ onUpdate }) => {
     });
   };
 
-  return (
-    <div className="manager-container">
-      <Toast
-        message={toast.message}
-        type={toast.type}
-        isVisible={toast.show}
-        onClose={() => setToast({ ...toast, show: false })}
-      />
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
-      <div className="manager-header">
-        <h2>Blog Posts</h2>
-        <button className="btn-primary" onClick={() => setShowModal(true)} disabled={loading}>
-          Add New Blog
-        </button>
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-bold tracking-tight">Blog Posts</h2>
+        <Button onClick={() => setShowModal(true)} disabled={loading}>
+          <Plus className="mr-2 h-4 w-4" /> Add Blog
+        </Button>
       </div>
 
+      {message && (
+        <div className={`p-4 rounded-md ${message.type === 'success' ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+          {message.text}
+        </div>
+      )}
+
       {loading && blogs.length === 0 ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-          <LoadingSpinner size="lg" />
+        <div className="flex justify-center p-8">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="item-list">
+        <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2">
           {blogs.map((item) => (
-            <div key={item.id} className="item-card">
-              <div>
-                <h3>
-                  {item.title}
-                  {item.published ? (
-                    <FaEye style={{ marginLeft: '8px', fontSize: '14px', color: '#4ade80' }} title="Published" />
-                  ) : (
-                    <FaEyeSlash style={{ marginLeft: '8px', fontSize: '14px', color: '#94a3b8' }} title="Draft" />
-                  )}
-                </h3>
-                <p style={{ fontSize: '0.85em', color: '#888' }}>/{item.slug}</p>
-                <p style={{ fontSize: '0.9em', marginTop: '4px' }}>{item.excerpt?.substring(0, 100)}...</p>
-                <p style={{ fontSize: '0.8em', color: '#888', marginTop: '4px' }}>
-                  Views: {item.views} | Created: {new Date(item.created_at).toLocaleDateString()}
-                </p>
-              </div>
-              <div className="item-actions">
-                <button className="btn-secondary" onClick={() => handleEdit(item)} disabled={loading}>
-                  <FaEdit />
-                </button>
-                <button className="btn-danger" onClick={() => handleDelete(item.id)} disabled={loading}>
-                  <FaTrash />
-                </button>
-              </div>
-            </div>
+            <Card key={item.id} className="flex flex-col">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-xl line-clamp-1" title={item.title}>{item.title}</CardTitle>
+                    <CardDescription className="flex items-center gap-2 mt-1">
+                      <span className="font-mono text-xs bg-muted px-1 rounded">/{item.slug}</span>
+                      {item.published ? <Badge variant="default" className="bg-green-500 hover:bg-green-600">Published</Badge> : <Badge variant="secondary">Draft</Badge>}
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 space-y-2">
+                <p className="text-sm text-muted-foreground line-clamp-3">{item.excerpt || item.content?.substring(0, 150)}...</p>
+                <div className="text-xs text-muted-foreground flex justify-between pt-2">
+                  <span>Views: {item.views}</span>
+                  <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                </div>
+              </CardContent>
+              <CardFooter className="flex justify-end gap-2 border-t pt-4">
+                <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
+                  <Edit className="h-4 w-4 mr-2" /> Edit
+                </Button>
+                <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => handleDelete(item.id)}>
+                  <Trash className="h-4 w-4 mr-2" /> Delete
+                </Button>
+              </CardFooter>
+            </Card>
           ))}
         </div>
       )}
 
-      {showModal && (
-        <div className="modal" onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '800px' }}>
-            <div className="modal-header">
-              <h3>{editingItem ? 'Edit Blog' : 'Add New Blog'}</h3>
-              <button className="close-btn" onClick={closeModal}>&times;</button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Title *</label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  required
-                />
+      <Dialog open={showModal} onOpenChange={setShowModal}>
+        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? 'Edit Blog' : 'Add New Blog'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label>Title *</Label>
+                <Input name="title" value={formData.title} onChange={handleChange} required />
               </div>
-              <div className="form-group">
-                <label>Slug (auto-generated if empty)</label>
-                <input
-                  type="text"
-                  value={formData.slug}
-                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                  placeholder="my-blog-post"
-                />
-                <small style={{ fontSize: '0.85em', color: '#888' }}>
-                  URL: /blog/{formData.slug || generateSlug(formData.title || 'slug')}
-                </small>
+
+              <div className="space-y-2">
+                <Label>Slug</Label>
+                <Input name="slug" value={formData.slug} onChange={handleChange} placeholder="auto-generated-if-empty" />
               </div>
-              <div className="form-group">
-                <label>Excerpt (max 500 chars)</label>
-                <textarea
-                  value={formData.excerpt || ''}
-                  onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
-                  rows="2"
-                  maxLength={500}
-                  placeholder="Short summary of the blog post..."
-                />
+
+              <div className="space-y-2">
+                <Label>Excerpt (max 500 chars)</Label>
+                <Textarea name="excerpt" value={formData.excerpt} onChange={handleChange} rows={2} maxLength={500} />
               </div>
-              <div className="form-group">
-                <label>Content *</label>
-                <textarea
-                  value={formData.content || ''}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  rows="15"
-                  required
-                  placeholder="Blog content (supports markdown formatting)..."
-                  style={{ fontFamily: 'monospace', fontSize: '0.9em' }}
-                />
+
+              <div className="space-y-2">
+                <Label>Content * (Markdown Supported)</Label>
+                <Textarea name="content" value={formData.content} onChange={handleChange} rows={12} required className="font-mono text-sm" />
               </div>
-              <div className="form-group">
-                <label>Featured Image URL</label>
-                <input
-                  type="url"
-                  value={formData.featured_image || ''}
-                  onChange={(e) => setFormData({ ...formData, featured_image: e.target.value })}
-                  placeholder="https://example.com/image.jpg"
-                />
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Featured Image URL</Label>
+                  <Input name="featured_image" value={formData.featured_image} onChange={handleChange} placeholder="https://..." />
+                </div>
+                <div className="space-y-2">
+                  <Label>Author</Label>
+                  <Input name="author" value={formData.author} onChange={handleChange} />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Tags (comma-separated)</label>
-                <input
-                  type="text"
-                  value={formData.tags || ''}
-                  onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                  placeholder="React, JavaScript, Web Development"
-                />
+
+              <div className="space-y-2">
+                <Label>Tags (comma separated)</Label>
+                <Input name="tags" value={formData.tags} onChange={handleChange} placeholder="React, Tech, etc." />
               </div>
-              <div className="form-group">
-                <label>Author</label>
-                <input
-                  type="text"
-                  value={formData.author || ''}
-                  onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                  placeholder="Your name"
+
+              <div className="flex items-center space-x-2 pt-2">
+                <Checkbox
+                  id="published"
+                  checked={formData.published}
+                  onCheckedChange={(checked) => setFormData({ ...formData, published: checked })}
                 />
-              </div>
-              <div className="form-group">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={formData.published}
-                    onChange={(e) => setFormData({ ...formData, published: e.target.checked })}
-                  />
-                  {' '}Publish (make visible to public)
+                <label htmlFor="published" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                  Publish (visible to public)
                 </label>
               </div>
-              <div className="form-actions">
-                <button type="button" className="btn-secondary" onClick={closeModal} disabled={loading}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <LoadingSpinner size="sm" color="white" />
-                      <span style={{ marginLeft: '8px' }}>Saving...</span>
-                    </>
-                  ) : (
-                    editingItem ? 'Update' : 'Create'
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loading ? 'Saving...' : editingItem ? 'Update' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

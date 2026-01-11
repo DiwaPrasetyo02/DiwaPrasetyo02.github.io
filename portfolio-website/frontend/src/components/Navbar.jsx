@@ -1,30 +1,34 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import './Navbar.css';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Home, User, Code, FolderGit2, Briefcase, GraduationCap, Mail, MoreHorizontal } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
+      const scrollThreshold = window.innerHeight * 0.2; // Move after scrolling 20% of viewport
+      setIsScrolled(window.scrollY > scrollThreshold);
     };
 
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const handleMenuClick = (item) => {
-    if (item.isRoute) {
-      // Navigate to route
-      navigate(`/${item.id}`);
-      setIsMobileMenuOpen(false);
-    } else {
-      // Scroll to section
-      scrollToSection(item.id);
+    if (item.path) {
+      navigate(item.path);
+    } else if (item.id) {
+      if (location.pathname !== '/') {
+        navigate('/');
+        setTimeout(() => scrollToSection(item.id), 100);
+      } else {
+        scrollToSection(item.id);
+      }
     }
   };
 
@@ -32,65 +36,77 @@ const Navbar = () => {
     const element = document.getElementById(sectionId);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      setIsMobileMenuOpen(false);
     }
   };
 
   const menuItems = [
-    { id: 'home', label: 'Home' },
-    { id: 'about', label: 'About' },
-    { id: 'stack', label: 'Skills' },
-    { id: 'projects', label: 'Projects' },
-    { id: 'experience', label: 'Experience' },
-    { id: 'education', label: 'Education' },
-    { id: 'blog', label: 'Blog', isRoute: true }, // Route to /blog page
-    { id: 'contact', label: 'Contact' }
+    { id: 'home', label: 'Home', icon: Home, path: '/' },
+    { id: 'about', label: 'About', icon: User },
+    { id: 'stack', label: 'Skills', icon: Code },
+    { id: 'education', label: 'Education', icon: GraduationCap },
+    { id: 'projects', label: 'Projects', icon: FolderGit2 },
+    { id: 'experience', label: 'Experience', icon: Briefcase },
+    { id: 'contact', label: 'Contact', icon: Mail },
+    { id: 'blog', label: 'Blog', icon: MoreHorizontal, path: '/blog' },
   ];
 
-  return (
-    <motion.nav
-      className={`navbar ${isScrolled ? 'navbar-scrolled' : ''}`}
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.5, ease: [0.25, 0.4, 0.25, 1] }}
-    >
-      <div className="navbar-container">
-        <motion.div
-          className="navbar-brand"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <span className="brand-icon">💼</span>
-          <span className="brand-text">Portfolio</span>
-        </motion.div>
+  const isActive = (item) => {
+    return location.pathname === item.path || 
+           (location.pathname === '/' && !item.path && item.id === 'home');
+  };
 
-        <div className={`navbar-menu ${isMobileMenuOpen ? 'active' : ''}`}>
-          {menuItems.map((item, index) => (
-            <motion.button
-              key={item.id}
-              className="navbar-item"
-              onClick={() => handleMenuClick(item)}
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 * index }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              {item.label}
-            </motion.button>
+  return (
+    <TooltipProvider delayDuration={0}>
+      <nav
+        className={cn(
+          "fixed z-50 transition-all duration-300 ease-out will-change-transform",
+          isScrolled 
+            ? "right-4 top-1/2 -translate-y-1/2" 
+            : "bottom-8 left-1/2 -translate-x-1/2"
+        )}
+        style={{ 
+          transform: isScrolled 
+            ? 'translateY(-50%)' 
+            : 'translateX(-50%)',
+          transition: 'transform 0.3s ease-out, right 0.3s ease-out, bottom 0.3s ease-out, left 0.3s ease-out, top 0.3s ease-out'
+        }}
+      >
+        <div
+          className={cn(
+            "bg-gray-50/80 dark:bg-neutral-900/80 backdrop-blur-xl border border-border/40 shadow-2xl p-2 rounded-full",
+            isScrolled ? "flex flex-col" : "flex flex-row"
+          )}
+        >
+          {menuItems.map((item) => (
+            <Tooltip key={item.label}>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={() => handleMenuClick(item)}
+                  className={cn(
+                    "relative flex items-center justify-center p-3 rounded-full transition-colors duration-200",
+                    "hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
+                    isScrolled ? "my-1" : "mx-1",
+                    isActive(item)
+                      ? "bg-primary text-primary-foreground shadow-lg"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  style={{ 
+                    transform: 'none',
+                    willChange: 'auto'
+                  }}
+                >
+                  <item.icon className="w-5 h-5 sm:w-6 sm:h-6 pointer-events-none" />
+                  <span className="sr-only">{item.label}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side={isScrolled ? "left" : "top"} className="font-medium bg-foreground text-background">
+                <p>{item.label}</p>
+              </TooltipContent>
+            </Tooltip>
           ))}
         </div>
-
-        <button
-          className="mobile-menu-toggle"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          aria-label="Toggle menu"
-        >
-          <span className={`hamburger ${isMobileMenuOpen ? 'active' : ''}`}></span>
-        </button>
-      </div>
-    </motion.nav>
+      </nav>
+    </TooltipProvider>
   );
 };
 

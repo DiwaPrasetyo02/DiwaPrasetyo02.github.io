@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react';
 import { getAbout, adminUpdateAbout, adminCreateAbout } from '../../../services/api';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Textarea } from '../../../components/ui/textarea';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../../../components/ui/card';
+import { Label } from '../../../components/ui/label'; // We need to check if Label exists or make it
+import { Loader2 } from 'lucide-react';
+
 
 const AboutManager = ({ onUpdate }) => {
   const [about, setAbout] = useState(null);
@@ -24,17 +31,18 @@ const AboutManager = ({ onUpdate }) => {
     try {
       const response = await getAbout();
       setAbout(response.data);
-      // Ensure all fields are strings to prevent controlled/uncontrolled input issues
-      setFormData({
-        title: response.data.title || '',
-        subtitle: response.data.subtitle || '',
-        description: response.data.description || '',
-        profile_image: response.data.profile_image || '',
-        resume_url: response.data.resume_url || '',
-        email: response.data.email || '',
-        phone: response.data.phone || '',
-        location: response.data.location || '',
-      });
+      if (response.data) {
+        setFormData({
+          title: response.data.title || '',
+          subtitle: response.data.subtitle || '',
+          description: response.data.description || '',
+          profile_image: response.data.profile_image || '',
+          resume_url: response.data.resume_url || '',
+          email: response.data.email || '',
+          phone: response.data.phone || '',
+          location: response.data.location || '',
+        });
+      }
     } catch (error) {
       console.log('No about section found');
     }
@@ -67,106 +75,116 @@ const AboutManager = ({ onUpdate }) => {
   };
 
   return (
-    <div className="manager-container">
-      <div className="manager-header">
-        <h2>About Section</h2>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-bold tracking-tight">About</h2>
       </div>
 
       {message && (
-        <div className={`message ${message.type}`}>
+        <div className={`p-4 rounded-md ${message.type === 'success' ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
           {message.text}
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Title *</label>
-          <input
-            type="text"
-            name="title"
-            value={formData.title}
-            onChange={handleChange}
-            required
-          />
-        </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Title *</label>
+                <Input
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Subtitle</label>
+                <Input
+                  name="subtitle"
+                  value={formData.subtitle}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
 
-        <div className="form-group">
-          <label>Subtitle</label>
-          <input
-            type="text"
-            name="subtitle"
-            value={formData.subtitle || ''}
-            onChange={handleChange}
-          />
-        </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Description *</label>
+              <Textarea
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                rows={5}
+                required
+              />
+            </div>
 
-        <div className="form-group">
-          <label>Description *</label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            required
-            rows="5"
-          />
-        </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Profile Image URL</label>
+                <Input
+                  type="url"
+                  name="profile_image"
+                  value={formData.profile_image}
+                  onChange={handleChange}
+                  placeholder="https://..."
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Resume URL</label>
+                <Input
+                  type="url"
+                  name="resume_url"
+                  value={formData.resume_url}
+                  onChange={handleChange}
+                  placeholder="https://..."
+                />
+              </div>
+            </div>
 
-        <div className="form-group">
-          <label>Profile Image URL</label>
-          <input
-            type="url"
-            name="profile_image"
-            value={formData.profile_image || ''}
-            onChange={handleChange}
-          />
-        </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Email</label>
+                <Input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Phone</label>
+                <Input
+                  type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Location</label>
+                <Input
+                  type="text"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
 
-        <div className="form-group">
-          <label>Resume URL</label>
-          <input
-            type="url"
-            name="resume_url"
-            value={formData.resume_url || ''}
-            onChange={handleChange}
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Email</label>
-          <input
-            type="email"
-            name="email"
-            value={formData.email || ''}
-            onChange={handleChange}
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Phone</label>
-          <input
-            type="tel"
-            name="phone"
-            value={formData.phone || ''}
-            onChange={handleChange}
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Location</label>
-          <input
-            type="text"
-            name="location"
-            value={formData.location || ''}
-            onChange={handleChange}
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" className="btn-primary" disabled={loading}>
-            {loading ? 'Saving...' : about ? 'Update' : 'Create'}
-          </button>
-        </div>
-      </form>
+            <div className="pt-4">
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loading ? 'Saving...' : about ? 'Update Changes' : 'Create About Section'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 };
